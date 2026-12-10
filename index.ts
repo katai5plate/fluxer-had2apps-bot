@@ -166,6 +166,13 @@ try {
   });
   client.on(Events.Resumed, () => tracker.resumed());
   client.on(Events.ShardDisconnect, () => tracker.disconnected());
+  // 通信エラー（WebSocket error など）。受け取らないと Node が例外として投げてプロセスごと落ちる。
+  // ライブラリはこの後で自動的に接続し直すので、ここではログだけ出す
+  // （詳細はライブラリが「gateway error」としてすでに出している）
+  client.on(Events.Error, (e) => console.error("接続エラー（自動で接続し直します）:", e.message));
+  // 通信エラーのときは ShardDisconnect が来ないまま接続し直すので、ここで切断扱いにする。
+  // そうしないと、つながっていない間も追跡期間が延び続けて、取りこぼしに気づけない
+  client.on(Events.ShardError, () => tracker.disconnected());
 
   // 添付ファイルの記録。ボット・自分・転送の投稿の添付も消えるので、下の振り分けとは別に全部記録する
   const recordSafely = (fn: () => void) =>
