@@ -36,6 +36,14 @@ export const AMAZON_AFFILIATE_REGEX =
   /^https?:\/\/(amzn\.to\/.+|link\.amazon\/.+|www\.amazon\.(co\.jp|com)\/.+[?&](tag|linkCode|linkId)=.+)$/;
 export const PIXIV_REGEX =
   /^https:\/\/(www\.|)pixiv\.net(\/[a-z]+|)\/artworks\/(\d+)$/;
+/** 投稿へのリンクを作るときの Fluxer の URL */
+export const FLUXER_ORIGIN = "https://fluxer.com";
+/** この日数以内に消える添付ファイルを、起動時の調査で一覧にする */
+export const EXPIRY_WARN_DAYS = 30;
+/** 消えそうな添付ファイルの一覧の出力先（gitignore 済みの *.ignore.*） */
+export const EXPIRING_FILES_PATH = "./expiring-files.ignore.md";
+/** 添付ファイルの期限と追跡期間を記録する SQLite（gitignore 済みの *.ignore.*） */
+export const MEDIA_DB_PATH = "./media.ignore.sqlite";
 /** Fluxer の投稿 URL（発言全体が URL 1 本のときだけ展開する） */
 export const FLUXER_MESSAGE_REGEX =
   /^https:\/\/(?:[\w-]+\.)?fluxer\.(?:com|app)\/channels\/(\d+)\/(\d+)\/(\d+)\/?$/;

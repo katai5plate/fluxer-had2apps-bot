@@ -17,12 +17,19 @@ import {
   PLAYING_ON,
   PRIVATE_VALUES_LOCATIONS,
 } from "./constants.ts";
+import {
+  createTracker,
+  recordMessage,
+  startupMediaCheck,
+} from "./tasks/expiringFiles.ts";
+import { openMediaDB } from "./tasks/mediaDB.ts";
 import type { Connect, PrivateValues } from "./types.ts";
 import {
   getFromMessageUri,
   isForwarded,
   isMentioned,
   isSystemMessage,
+  tryit,
 } from "./utils.ts";
 
 // 未移植: pixiv（本家側も工事中のため除外）
@@ -30,6 +37,11 @@ import {
 const client = new Client();
 
 let privateValues: PrivateValues = {};
+/** 添付ファイルの期限と追跡期間の記録 */
+const media = openMediaDB();
+const tracker = createTracker(media);
+/** 再接続で Ready が再び来ても、起動時の確認は 1 回だけにする */
+let mediaChecked = false;
 
 const loadPrivateValues = async (): Promise<PrivateValues> => {
   const raws = await Promise.all(
@@ -117,6 +129,8 @@ try {
     .listen(3567);
 
   client.on(Events.Ready, async () => {
+    // 追跡期間は Ready から始める（この後の await の間に届く投稿も記録できるよう、最初に）
+    const trackingStart = tracker.ready();
     console.log("Bot is running!\n");
     // Fluxer は Discord 式の activities（Playing ○○）を表示せず、カスタムステータスを表示する。
     // setPresence の内容は再接続時にも送り直される（client.options.presence に保存される）
@@ -133,7 +147,40 @@ try {
         console.error("PrivateValues の読み込みに失敗", e);
       }
     }
+
+    // 消えそうな添付ファイルの一覧と、未追跡期間の確認（起動ごとに 1 回）。
+    // y/n の入力待ちや調査で発言への反応を止めないよう、待たずに裏で走らせる
+    if (!mediaChecked && GUILD_ID) {
+      mediaChecked = true;
+      startupMediaCheck(media, client, GUILD_ID, trackingStart).catch((e) =>
+        console.error("添付ファイルの期限の確認に失敗", e),
+      );
+    }
   });
+  client.on(Events.Resumed, () => tracker.resumed());
+  client.on(Events.ShardDisconnect, () => tracker.disconnected());
+
+  // 添付ファイルの記録。ボット・自分・転送の投稿の添付も消えるので、下の振り分けとは別に全部記録する
+  const recordSafely = (fn: () => void) =>
+    tryit(async () => fn(), (e) => console.error("添付ファイルの記録に失敗", e));
+  client.on(Events.MessageCreate, (message) =>
+    recordSafely(() => {
+      tracker.beat();
+      recordMessage(media, GUILD_ID, message);
+    }),
+  );
+  client.on(Events.MessageUpdate, (_old, message) =>
+    recordSafely(() => {
+      // 取得しきれていない（partial な）投稿は添付がわからないので、記録を変えない
+      if (!message.partial) recordMessage(media, GUILD_ID, message);
+    }),
+  );
+  client.on(Events.MessageDelete, (message) =>
+    recordSafely(() => media.deleteMessage(message.id)),
+  );
+  client.on(Events.MessageDeleteBulk, ({ ids }) =>
+    recordSafely(() => ids.forEach((id) => media.deleteMessage(id))),
+  );
 
   client.on(Events.MessageCreate, async (message) => {
     if (
