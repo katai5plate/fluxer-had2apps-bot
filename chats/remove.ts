@@ -9,6 +9,7 @@ const chat: ChatFunction = async ({ message, client }, privateValues) => {
     const botMes = await tryit(() => fetchReferenced(client, message));
     // 返信先がボットの投稿
     if (botMes?.author.bot) {
+      // 削除だけで投稿しないので「入力中…」は出さない（投稿でしか消えないため）
       const deleteMes = async () => {
         await botMes.delete();
         await message.delete();

@@ -1,5 +1,10 @@
 import type { ChatFunction } from "../types.ts";
-import { fetchReferenced, isMentioned, shuffleWord } from "../utils.ts";
+import {
+  fetchReferenced,
+  isMentioned,
+  shuffleWord,
+  useMessage,
+} from "../utils.ts";
 
 const CHEER_NORMAL = [
   "大丈夫！皆ちゃんと頑張ってる所、見てるよ！",
@@ -36,28 +41,29 @@ const isCheerTrigger = (content: string) =>
   CHEER_TRIGGERS.some((t) => content.includes(t));
 
 const chat: ChatFunction = async ({ message, client }) => {
+  const { reply } = useMessage(message);
   const isMention = isMentioned(client, message);
 
   // ボットへの返信
   const referenced = await fetchReferenced(client, message);
   if (referenced && referenced.author.id === client.user?.id) {
     if (message.content.includes("もっと応援して")) {
-      await message.reply(shuffleWord(CHEER_MORE));
+      await reply(shuffleWord(CHEER_MORE));
       return;
     }
     if (isCheerTrigger(message.content)) {
-      await message.reply(shuffleWord([...CHEER_NORMAL, ...CHEER_MORE]));
+      await reply(shuffleWord([...CHEER_NORMAL, ...CHEER_MORE]));
       return;
     }
     if (message.content.includes("ありがとう")) {
-      await message.reply(shuffleWord(THANKS));
+      await reply(shuffleWord(THANKS));
       return;
     }
   }
 
   // メンション
   if (isMention && isCheerTrigger(message.content)) {
-    await message.reply(shuffleWord(CHEER_NORMAL));
+    await reply(shuffleWord(CHEER_NORMAL));
   }
 };
 

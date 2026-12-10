@@ -1,7 +1,15 @@
 import fs from "node:fs";
 import { MessageType, type Client } from "@fluxerjs/core";
-import { NO_COMMENT, URL_REGEX } from "./constants.ts";
-import type { Message } from "./types.ts";
+import {
+  NO_COMMENT,
+  TWEET_IS_ERROR,
+  TWEET_IS_NSFW,
+  TWEET_IS_PROFILE,
+  TWEET_IS_TWEET,
+  TWITTER_DOMAIN_RAGEX,
+  URL_REGEX,
+} from "./constants.ts";
+import type { FixTweetAPI, Message } from "./types.ts";
 
 export const shuffleWord = (arr: string[]) => {
   let cumulativeWeight = 0;
@@ -17,16 +25,89 @@ export const shuffleWord = (arr: string[]) => {
   );
 };
 
-export const useMessage = (messageObj: Message) => {
-  const reply = async (mes: string) => messageObj.reply(mes || NO_COMMENT);
+/**
+ * 返信・投稿のヘルパー。反応するときは「入力中…」を出す（死活確認を兼ねる）。
+ * 呼び出し側ですでに withTyping で包んでいる場合は typing: false にする
+ */
+export const useMessage = (
+  messageObj: Message,
+  { typing = true }: { typing?: boolean } = {},
+) => {
+  const typed = <T>(fn: () => Promise<T>) =>
+    typing ? withTyping(messageObj, fn) : fn();
+  const reply = async (mes: string) =>
+    typed(() => messageObj.reply(mes || NO_COMMENT));
   // Fluxer では message.channel が null になり得るので message.send を使う
   const post = async (mes: string | string[]) =>
-    messageObj.send(
-      (typeof mes === "string" ? mes : mes.join("\n")) || NO_COMMENT,
+    typed(() =>
+      messageObj.send(
+        (typeof mes === "string" ? mes : mes.join("\n")) || NO_COMMENT,
+      ),
     );
   const instantPost = async (mes: string, replies: string[]) =>
     messageObj.content === mes && (await reply(shuffleWord(replies)));
-  return { reply, post, instantPost };
+  return { reply, post, instantPost, typed };
+};
+
+export const useTweet = async (
+  url: string,
+): Promise<
+  | [typeof TWEET_IS_ERROR]
+  | [typeof TWEET_IS_NSFW]
+  | [typeof TWEET_IS_PROFILE, Exclude<FixTweetAPI["user"], undefined>]
+  | [typeof TWEET_IS_TWEET, Exclude<FixTweetAPI["tweet"], undefined>]
+> => {
+  const res: FixTweetAPI | typeof TWEET_IS_ERROR | typeof TWEET_IS_NSFW =
+    await (async () => {
+      try {
+        const u = new URL(url);
+        const apiUrl =
+          `https://${u.host}${u.pathname}`.replace(
+            TWITTER_DOMAIN_RAGEX,
+            "api.fxtwitter.com",
+          ) + "/jp";
+        const res = await fetch(apiUrl);
+        if (res.status === 500) return TWEET_IS_NSFW;
+        if (!res.ok) return TWEET_IS_ERROR;
+        return await res.json();
+      } catch {
+        return TWEET_IS_ERROR;
+      }
+    })();
+  if (!res) return [TWEET_IS_ERROR];
+  if (res === TWEET_IS_ERROR) return [TWEET_IS_ERROR];
+  if (res === TWEET_IS_NSFW) return [TWEET_IS_NSFW];
+  if (!res?.tweet && res?.user) return [TWEET_IS_PROFILE, res.user];
+  if (res?.tweet && !res?.user) return [TWEET_IS_TWEET, res.tweet];
+  return [TWEET_IS_ERROR];
+};
+
+/** 「入力中…」表示は数秒で消えるので、この間隔で送り直す */
+const TYPING_INTERVAL_MS = 8_000;
+
+/**
+ * fn を実行している間、発言のあったチャンネルに「入力中…」を出し続ける。
+ * 表示に失敗しても本処理には影響させない。
+ *
+ * 「入力中…」は止める API がなく、ボットの投稿か時間切れでしか消えない。
+ * そのため fn は投稿で終わる処理に限ること（削除やリアクションだけだと残り続ける）
+ */
+export const withTyping = async <T>(
+  message: Message,
+  fn: () => Promise<T>,
+): Promise<T> => {
+  const channel = await tryit(async () =>
+    message.channel ?? (await message.resolveChannel()),
+  );
+  const type = () => (channel ? tryit(() => channel.sendTyping()) : null);
+  // 最初の「入力中…」が届く前に投稿すると、投稿の後に入力中が出て残ってしまうので待つ
+  await type();
+  const timer = setInterval(type, TYPING_INTERVAL_MS);
+  try {
+    return await fn();
+  } finally {
+    clearInterval(timer);
+  }
 };
 
 export const tryit = async <T>(

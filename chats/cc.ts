@@ -1,6 +1,6 @@
 import { POSTED_REGEX } from "../constants.ts";
 import type { ChatFunction } from "../types.ts";
-import { fetchReferenced } from "../utils.ts";
+import { fetchReferenced, withTyping } from "../utils.ts";
 
 const chat: ChatFunction = async ({ message, client }) => {
   const referenced = await fetchReferenced(client, message);
@@ -14,7 +14,7 @@ const chat: ChatFunction = async ({ message, client }) => {
   const originalUserId = match[1];
   if (originalUserId === message.author.id) return;
 
-  await message.send(`cc: <@${originalUserId}>`);
+  await withTyping(message, () => message.send(`cc: <@${originalUserId}>`));
 };
 
 export default chat;

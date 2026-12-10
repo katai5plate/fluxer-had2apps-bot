@@ -4,10 +4,12 @@ import { Client, Events } from "@fluxerjs/core";
 import cc from "./chats/cc.ts";
 import exception from "./chats/exception.ts";
 import maou from "./chats/maou.ts";
+import prefix from "./chats/prefix/index.ts";
 import random from "./chats/random.ts";
 import remove from "./chats/remove.ts";
 import shop from "./chats/shop.ts";
 import shuzo from "./chats/shuzo.ts";
+import twitter from "./chats/twitter/index.ts";
 import {
   BOT_TOKEN,
   GUILD_ID,
@@ -22,7 +24,7 @@ import {
   isSystemMessage,
 } from "./utils.ts";
 
-// 未移植: twitter / pixiv / prefix
+// 未移植: pixiv（本家側も工事中のため除外）
 
 const client = new Client();
 
@@ -159,6 +161,8 @@ try {
         await random(connect, privateValues);
       }
       // 全ユーザー向け ------------
+      // Twitter 展開
+      await twitter(connect, privateValues);
       // アフィリンク
       await shop(connect, privateValues);
       // POSTED BY への返信
@@ -167,6 +171,8 @@ try {
       await shuzo(connect, privateValues);
       // 指示者と同じ人限定で bot の発言を消せる機能
       await remove(connect, privateValues);
+      // プレフィックスコマンド
+      await prefix(connect, privateValues);
     } catch (e) {
       await exception({ ...connect, error: e as Error }, privateValues);
     }

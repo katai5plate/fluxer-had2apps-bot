@@ -60,3 +60,11 @@ export const UHO_PALLETE = [
 ];
 
 export const NO_COMMENT = "・・・。";
+
+/** 1 メッセージの最大文字数（Discord と同じ値で運用） */
+export const MESSAGE_MAX_LENGTH = 2000;
+
+export const TWEET_IS_ERROR = Symbol("TWEET_IS_ERROR");
+export const TWEET_IS_NSFW = Symbol("TWEET_IS_NSFW");
+export const TWEET_IS_PROFILE = Symbol("TWEET_IS_PROFILE");
+export const TWEET_IS_TWEET = Symbol("TWEET_IS_TWEET");
