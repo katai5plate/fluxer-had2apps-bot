@@ -40,6 +40,7 @@ npm run typecheck  # tsc --noEmit 相当
 
 - Node 24 以上が必要。ts-node もビルドも使わない。
 - 生存確認用に、HTTP サーバーがポート 3567 で `Bot is ONLINE!` を返す。
+- 起動すると、ボットのカスタムステータスに「🎮 はど開発室」（`PLAYING_ON`）を表示する。
 
 ### env.json（gitignore 済み）
 
@@ -127,7 +128,7 @@ npm run typecheck  # tsc --noEmit 相当
 | `channel.messages.fetch(id)` | `client.channels.fetchMessage(channelId, id)` |
 | `message.system` | 無い。`isSystemMessage(message)` を使う（`MessageType` と `author.system` で判定） |
 | 転送の判定（flags の `1<<14`） | `isForwarded(message)`（`messageSnapshots` で判定） |
-| `client.user.setActivity()` | `client.user.setPresence({ status, activities: [{ name, type: 0 }] })` |
+| `client.user.setActivity()`（Playing ○○） | `client.user.setPresence({ status, customStatus: { text, emojiName } })`。Fluxer は activities を表示せず、カスタムステータスを表示する |
 | `guild.channels.cache` | 漏れがあり得るので `guild.fetchChannels()` で取り直す |
 | `AttachmentBuilder` | `files: [{ name, data: Buffer }]` |
 | Intents の指定 | 不要（`new Client()` だけ） |

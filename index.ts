@@ -118,10 +118,11 @@ try {
 
   client.on(Events.Ready, async () => {
     console.log("Bot is running!\n");
-    // type 0 = Playing
+    // Fluxer は Discord 式の activities（Playing ○○）を表示せず、カスタムステータスを表示する。
+    // setPresence の内容は再接続時にも送り直される（client.options.presence に保存される）
     client.user?.setPresence({
       status: "online",
-      activities: [{ name: PLAYING_ON, type: 0 }],
+      customStatus: { text: PLAYING_ON, emojiName: "🎮" },
     });
 
     if (PRIVATE_VALUES_LOCATIONS.length > 0) {
