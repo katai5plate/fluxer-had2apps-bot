@@ -125,7 +125,13 @@ export const tryit = async <T>(
 export const textToUrls = (text: string): string[] =>
   Array.from(text.matchAll(new RegExp(URL_REGEX, "g")), (match) => match[0]);
 
-export const exportLog = (name: string, obj: object) =>
+/** Markdown を添付ファイルにする（Fluxer ではテキストビューアで開ける） */
+export const markdownFile = (name: string, markdown: string) => ({
+  name,
+  data: Buffer.from(markdown, "utf8"),
+});
+
+export const exportLog =(name: string, obj: object) =>
   fs.writeFileSync(`${name}.log`, JSON.stringify(obj, null, 2));
 
 /** 通常の発言・返信以外（参加通知やピン留め通知など）か */

@@ -36,7 +36,10 @@ export const AMAZON_AFFILIATE_REGEX =
   /^https?:\/\/(amzn\.to\/.+|link\.amazon\/.+|www\.amazon\.(co\.jp|com)\/.+[?&](tag|linkCode|linkId)=.+)$/;
 export const PIXIV_REGEX =
   /^https:\/\/(www\.|)pixiv\.net(\/[a-z]+|)\/artworks\/(\d+)$/;
-export const POSTED_REGEX = /\[POSTED BY <@(\d+?)>\]/;
+/** Fluxer の投稿 URL（発言全体が URL 1 本のときだけ展開する） */
+export const FLUXER_MESSAGE_REGEX =
+  /^https:\/\/(?:[\w-]+\.)?fluxer\.(?:com|app)\/channels\/(\d+)\/(\d+)\/(\d+)\/?$/;
+export const POSTED_REGEX =/\[POSTED BY <@(\d+?)>\]/;
 export const URL_REGEX =
   /https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)/;
 export const MUNEATSU_REGEX = /胸(熱|が熱|が厚|が暑)|宗(篤|厚)/;
@@ -60,6 +63,8 @@ export const UHO_PALLETE = [
 ];
 
 export const NO_COMMENT = "・・・。";
+/** URL を書いた人が読めない投稿を展開しようとしたときの返事 */
+export const NOT_VIEWABLE_MESSAGE = "お前それ見れないだろ";
 
 /** 1 メッセージの最大文字数（Discord と同じ値で運用） */
 export const MESSAGE_MAX_LENGTH = 2000;

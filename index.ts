@@ -3,6 +3,7 @@ import http from "node:http";
 import { Client, Events } from "@fluxerjs/core";
 import cc from "./chats/cc.ts";
 import exception from "./chats/exception.ts";
+import fluxer from "./chats/fluxer/index.ts";
 import maou from "./chats/maou.ts";
 import prefix from "./chats/prefix/index.ts";
 import random from "./chats/random.ts";
@@ -163,6 +164,8 @@ try {
       // 全ユーザー向け ------------
       // Twitter 展開
       await twitter(connect, privateValues);
+      // Fluxer 投稿の展開（Fluxer 限定機能）
+      await fluxer(connect, privateValues);
       // アフィリンク
       await shop(connect, privateValues);
       // POSTED BY への返信

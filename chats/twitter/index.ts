@@ -8,6 +8,7 @@ import {
   TWITTER_REGEX,
 } from "../../constants.ts";
 import {
+  markdownFile,
   textToUrls,
   tryit,
   useMessage,
@@ -72,12 +73,6 @@ const workKey = (message: Message) => {
       .toLowerCase();
   return `${message.channelId}:${id}`;
 };
-
-/** Markdown を添付ファイルにする（Fluxer ではテキストビューアで開ける） */
-const markdownFile = (name: string, markdown: string) => ({
-  name,
-  data: Buffer.from(markdown, "utf8"),
-});
 
 /** 記事ポストを「ヘッダーはテキスト、本文は Markdown ファイル」で投稿する */
 const postArticle = async (

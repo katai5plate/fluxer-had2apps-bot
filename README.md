@@ -100,10 +100,11 @@ npm run typecheck  # tsc --noEmit 相当
 | `index.ts` | 起動処理、PrivateValues の読み込み、メッセージを各機能に振り分ける |
 | `constants.ts` | env の読み込み、正規表現、上限値などの定数 |
 | `types.ts` | 共通の型（`Connect`・`ChatFunction`・`PrivateValues`）と FxTwitter API の型 |
-| `utils.ts` | 共通処理（`useMessage`・`withTyping`・`fetchReferenced`・`useTweet` など） |
+| `utils.ts` | 共通処理（`useMessage`・`withTyping`・`fetchReferenced`・`useTweet`・`markdownFile` など） |
 | `snippet.ts` | 投稿文の部品（`postedBy`・`codeBlock`・`offLink` など） |
 | `chats/*.ts` | 機能ごとの処理。1 ファイル 1 機能で、`ChatFunction` を default export する |
-| `chats/twitter/` | X/Twitter 展開（`toMarkdown.ts` は記事と長文の Markdown 化） |
+| `chats/twitter/` | X/Twitter 展開（`toMarkdown.ts` は記事と長文の Markdown 化。折り返しは Fluxer 投稿の展開でも使う） |
+| `chats/fluxer/` | Fluxer 投稿の展開（Fluxer 限定機能） |
 | `chats/prefix/` | `alexo?` コマンド |
 
 ### 機能の追加
@@ -151,6 +152,7 @@ npm run typecheck  # tsc --noEmit 相当
 | 魔王 | `maou.ts` | ボットへのメンションで、末尾が「魔王」 | 「把握」と返信 |
 | 定型応答 | `random.ts` | `NO_REPLY_USER_IDS` 以外の人の発言 | 下の節を参照 |
 | X/Twitter 展開 | `twitter/` | 発言全体が x.com / twitter.com の URL | 下の節を参照 |
+| Fluxer 投稿の展開 | `fluxer/` | 発言全体が Fluxer の投稿 URL | 下の節を参照（Fluxer 限定機能） |
 | アフィリンク | `shop.ts` | 発言全体が Amazon のアフィリンク 1 本（`amzn.to`・`link.amazon`・`tag=` などの付いた amazon.co.jp / .com） | `[POSTED BY]` と `PR` を付けて貼り直し、元の発言を削除。文章付きや複数本には反応しない（仕様） |
 | CC | `cc.ts` | ボットの `[POSTED BY <@id>]` 付き投稿に、その本人以外が返信 | `cc: <@id>` を投稿。一人で試すときは、`cc.ts` の本人除外の行（`if (originalUserId === message.author.id) return;`）を一時的にコメントアウトする |
 | 応援 | `shuzo.ts` | 「応援して」「挫けそう」「つらい」「つらみ」「疲れた」「もうやだ」「病み」を含む、ボットへの返信かメンション | 応援の言葉を返信。ボットへの返信なら、加えて「もっと応援して」（強めの応援）と「ありがとう」（お礼への返事）にも反応する |
@@ -194,6 +196,29 @@ npm run typecheck  # tsc --noEmit 相当
 - **翻訳**：本文と引用は、`translation.provider === "grok"` の訳があれば訳文を出す。Grok が失敗したときの代わりの翻訳（`bing` など）は使わない。2026-12 時点では FxTwitter 側で翻訳が返ってこない。
 - **処理中の再送信**：展開中に同じポストが貼られたら、その再送信を削除して `<@投稿者> 今やってる。まってて` と投稿する。同じポストかどうかは、チャンネルとポスト ID で判定する（x.com と twitter.com の違いやクエリは無視）。展開が成功したら、この「まってて」は削除する（失敗時は残す）。
 - **画像化はしない**：以前は長文や記事を画像にしていたが、Fluxer のビューアーで拡大しきれず読みにくかったのと、サーバー負担を減らすために Markdown ファイルに切り替えた。canvas やフォントには戻さない。
+
+### Fluxer 投稿の展開（`chats/fluxer/`、Fluxer 限定機能）
+
+既存の展開ボット（Expand）が使いづらいので作った、本家にはない機能。X/Twitter 展開と同じ見た目で出す。
+
+- **条件**：発言全体が Fluxer の投稿 URL 1 本（`https://fluxer.com/channels/<サーバー>/<チャンネル>/<投稿>`、`FLUXER_MESSAGE_REGEX`）。サブドメイン付きと `fluxer.app` も受け付ける。DM（`@me`）の URL は対象外。
+- **展開の形**：`[POSTED BY <@id>]`、URL、コードブロックの順に投稿し、元の発言を削除する。コードブロックの中身は次のとおり。
+  1. `> 表示名 (@username, #チャンネル名)`
+  2. 返信なら、返信先を `| ↩ 表示名 (@username)` と `| 本文` で示す
+  3. 本文
+  4. 転送なら、転送された本文を `| 転送:` と `| 本文` で示す
+  5. スタンプ名
+  6. 日本時間の投稿日時（編集されていれば「（編集済み）」）
+
+  コードブロックの外には、添付・転送の添付・本文中の URL（シェア）を並べる。
+- **本文の加工**：`<@id>` は `@username` に置き換える（コードブロック内では読めないため。通知も飛ばない）。本文中の ``` は、間にゼロ幅スペースを挟んで、コードブロックが崩れないようにする。
+- **長文**：投稿が 2000 文字を超えたら、ヘッダーだけ投稿して、本文を Markdown ファイル（`<username>-<投稿ID>.md`）にして添付する。本文は 72 桁で折り返すが、本文中のコードブロックは折り返さない。
+- **閲覧権限**：URL を書いた人が元の投稿を読める場合だけ展開する。ボットは読めても本人は読めない投稿（非公開チャンネルなど）を漏らさないため。
+  - 読めない場合は展開せず、「お前それ見れないだろ」と返信する（元の発言は消さない）。
+  - 判定は、元のチャンネルでの「チャンネルを見る」と「メッセージ履歴を読む」の権限。スレッドは親チャンネルの権限で判定する。非公開スレッドは、さらに参加者かスレッド管理権限が要る。
+  - 権限は、キャッシュ上のロールから計算する。ロールが空なら取り直す。
+- **取得失敗**：ボットが読めない、または存在しない投稿なら ❌ を付けるだけ（「入力中…」は出さない）。
+- 展開結果には `[POSTED BY]` が付くので、`remove`（返信して「消して」）と `cc` がそのまま使える。
 
 ### Markdown ファイルの書式（`toMarkdown.ts`）
 
