@@ -1,0 +1,24 @@
+{
+  "name": "fluxer-had2apps-bot",
+  "version": "1.0.0",
+  "description": "- `discord-bot` にあるDiscordのボットをFluxerで動くように移植する - 簡単な機能から順次移植していく - 本家と同じような感じで起動できるようにする",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/katai5plate/fluxer-had2apps-bot.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/katai5plate/fluxer-had2apps-bot/issues"
+  },
+  "homepage": "https://github.com/katai5plate/fluxer-had2apps-bot#readme",
+  "dependencies": {
+    "@fluxerjs/core": "^3.5.0"
+  }
+}
