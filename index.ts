@@ -4,6 +4,9 @@ import { Client, Events } from "@fluxerjs/core";
 import cc from "./chats/cc.ts";
 import exception from "./chats/exception.ts";
 import maou from "./chats/maou.ts";
+import random from "./chats/random.ts";
+import remove from "./chats/remove.ts";
+import shop from "./chats/shop.ts";
 import shuzo from "./chats/shuzo.ts";
 import {
   BOT_TOKEN,
@@ -19,7 +22,7 @@ import {
   isSystemMessage,
 } from "./utils.ts";
 
-// 未移植: random / twitter / pixiv / shop / remove / prefix
+// 未移植: twitter / pixiv / prefix
 
 const client = new Client();
 
@@ -149,11 +152,21 @@ try {
       if (isMentioned(client, message)) {
         await maou(connect, privateValues);
       }
+      // 返信しないリストに入っていないユーザーの発言
+      if (
+        !privateValues.NO_REPLY_USER_IDS?.find((id) => id === message.author.id)
+      ) {
+        await random(connect, privateValues);
+      }
       // 全ユーザー向け ------------
+      // アフィリンク
+      await shop(connect, privateValues);
       // POSTED BY への返信
       await cc(connect, privateValues);
       // 松岡修造
       await shuzo(connect, privateValues);
+      // 指示者と同じ人限定で bot の発言を消せる機能
+      await remove(connect, privateValues);
     } catch (e) {
       await exception({ ...connect, error: e as Error }, privateValues);
     }

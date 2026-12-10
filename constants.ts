@@ -33,7 +33,7 @@ export const DELETE_REGEX =
 export const TWITTER_DOMAIN_RAGEX = /(twitter|x)\.com/;
 export const TWITTER_REGEX = /^https:\/\/(twitter|x)\.com\/.+$/;
 export const AMAZON_AFFILIATE_REGEX =
-  /^https?:\/\/(amzn\.to\/.+|www\.amazon\.(co\.jp|com)\/.+[?&](tag|linkCode|linkId)=.+)$/;
+  /^https?:\/\/(amzn\.to\/.+|link\.amazon\/.+|www\.amazon\.(co\.jp|com)\/.+[?&](tag|linkCode|linkId)=.+)$/;
 export const PIXIV_REGEX =
   /^https:\/\/(www\.|)pixiv\.net(\/[a-z]+|)\/artworks\/(\d+)$/;
 export const POSTED_REGEX = /\[POSTED BY <@(\d+?)>\]/;
