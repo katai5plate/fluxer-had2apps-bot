@@ -18,6 +18,9 @@ const ENV = {
 export const GUILD_ID = ENV.GUILD_ID ?? "";
 export const BOT_TOKEN = ENV.BOT_TOKEN ?? "";
 export const PRIVATE_VALUES_LOCATIONS = ENV.PRIVATE_VALUES_LOCATIONS ?? [];
+/** 消えそうな添付ファイルの一覧を書き換え続ける投稿の URL（無ければ書き換えない） */
+export const EXPIRING_FILES_POST_URL =
+  ENV_JSON.INFO_LOCATIONS?.EXPIRING_FILES ?? "";
 
 export const PLAYING_ON = "はど開発室";
 export const PREFIX = "alexo?";
@@ -40,6 +43,8 @@ export const PIXIV_REGEX =
 export const FLUXER_ORIGIN = "https://fluxer.com";
 /** この日数以内に消える添付ファイルを、起動時の調査で一覧にする */
 export const EXPIRY_WARN_DAYS = 30;
+/** 一覧（ファイルと投稿）を更新する間隔。起動時に 1 回、その後この間隔ごと */
+export const EXPIRING_FILES_REFRESH_MS = 2 * 60 * 60 * 1000;
 /** 消えそうな添付ファイルの一覧の出力先（gitignore 済みの *.ignore.*） */
 export const EXPIRING_FILES_PATH = "./expiring-files.ignore.md";
 /** 添付ファイルの期限と追跡期間を記録する SQLite（gitignore 済みの *.ignore.*） */

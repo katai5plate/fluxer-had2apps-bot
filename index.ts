@@ -16,11 +16,13 @@ import {
   GUILD_ID,
   PLAYING_ON,
   PRIVATE_VALUES_LOCATIONS,
+  EXPIRING_FILES_REFRESH_MS,
 } from "./constants.ts";
 import {
   createTracker,
   recordMessage,
   startupMediaCheck,
+  writeReport,
 } from "./tasks/expiringFiles.ts";
 import { openMediaDB } from "./tasks/mediaDB.ts";
 import type { Connect, PrivateValues } from "./types.ts";
@@ -154,6 +156,11 @@ try {
       mediaChecked = true;
       startupMediaCheck(media, client, GUILD_ID, trackingStart).catch((e) =>
         console.error("添付ファイルの期限の確認に失敗", e),
+      );
+      // 一覧（ファイルと投稿）の定期更新。y/n の入力待ちとは関係なく回す
+      setInterval(
+        () => writeReport(media, client, GUILD_ID, tracker.currentStart()),
+        EXPIRING_FILES_REFRESH_MS,
       );
     }
   });

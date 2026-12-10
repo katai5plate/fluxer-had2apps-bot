@@ -10,6 +10,11 @@ export interface EnvJSON {
   BOT_TOKEN: string;
   GUILD_ID: string;
   PRIVATE_VALUES_LOCATIONS: string[];
+  /** ボットが書き換え続ける投稿の URL（alexo? post で作ったボット自身の投稿） */
+  INFO_LOCATIONS?: {
+    /** 消えそうな添付ファイルの一覧 */
+    EXPIRING_FILES?: string;
+  };
 }
 
 export type PrivateValues = Record<string, unknown> & {

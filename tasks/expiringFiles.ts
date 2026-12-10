@@ -7,8 +7,11 @@ import {
 } from "@fluxerjs/core";
 import {
   EXPIRING_FILES_PATH,
+  EXPIRING_FILES_POST_URL,
   EXPIRY_WARN_DAYS,
+  FLUXER_MESSAGE_REGEX,
   FLUXER_ORIGIN,
+  MESSAGE_MAX_LENGTH,
 } from "../constants.ts";
 import type { Message } from "../types.ts";
 import { tryit } from "../utils.ts";
@@ -88,6 +91,7 @@ export const recordMessage = (media: MediaDB, guildId: string, message: Message)
  */
 export const createTracker = (media: MediaDB) => {
   let rangeId: number | null = null;
+  let rangeStart = Date.now();
   let connected = false;
   const beat = () => {
     if (connected && rangeId !== null) media.extendRange(rangeId, Date.now());
@@ -98,9 +102,12 @@ export const createTracker = (media: MediaDB) => {
     ready: () => {
       const now = Date.now();
       rangeId = media.startRange(now);
+      rangeStart = now;
       connected = true;
       return now;
     },
+    /** 今の追跡期間の開始時刻（定期更新で、未追跡の期間を求めるのに使う） */
+    currentStart: () => rangeStart,
     resumed: () => {
       connected = true;
       beat();
@@ -377,69 +384,160 @@ export const formatDuration = (ms: number) =>
       ? `${(ms / 3600000).toFixed(1)} 時間`
       : `${Math.max(1, Math.round(ms / 60000))} 分`;
 
-const toLine = (guildId: string, r: AttachmentRow, now: number) => {
-  const left =
-    r.expires_at !== null
-      ? `残り ${Math.max(0, Math.ceil((r.expires_at - now) / DAY_MS))} 日（${formatDate(r.expires_at)}）`
-      : "";
-  return [
-    `- ${r.expired ? "期限切れ" : left}`,
-    `  - ${r.filename}（${formatSize(r.size)}）${r.forwarded ? " ※転送" : ""}`,
-    `  - #${r.channel_name} @${r.author} ${formatDate(r.posted_at)}`,
-    `  - ${FLUXER_ORIGIN}/channels/${guildId}/${r.channel_id}/${r.message_id}`,
-  ].join("\n");
+const messageUrl = (guildId: string, r: AttachmentRow) =>
+  `${FLUXER_ORIGIN}/channels/${guildId}/${r.channel_id}/${r.message_id}`;
+
+const daysLeft = (r: AttachmentRow, now: number) =>
+  Math.max(0, Math.ceil((r.expires_at! - now) / DAY_MS));
+
+/** 一覧の材料（期限の近い順に並べた「もうすぐ消える」と、期限切れの件数など） */
+const summarize = (rows: AttachmentRow[], gaps: Range[], now: number) => {
+  const limit = now + EXPIRY_WARN_DAYS * DAY_MS;
+  const soon = rows
+    .filter((r) => !r.expired && r.expires_at !== null && r.expires_at <= limit)
+    .sort((a, b) => a.expires_at! - b.expires_at!);
+  return {
+    total: rows.length,
+    soon,
+    within7: soon.filter((r) => r.expires_at! <= now + 7 * DAY_MS).length,
+    // 新しく投稿されたものから並べる
+    expired: rows
+      .filter((r) => r.expired)
+      .sort((a, b) => b.posted_at - a.posted_at),
+    untracked: gaps.length
+      ? `${formatDuration(gaps.reduce((sum, g) => sum + g.to - g.from, 0))}（${gaps.length} 期間。この間の添付は一覧に入っていない）`
+      : "なし",
+  };
 };
 
-/** 一覧の Markdown を作る */
+/** 一覧の Markdown を作る（ファイルと、投稿の添付に使う） */
 export const createExpiringFilesDoc = (
   guildId: string,
   rows: AttachmentRow[],
   gaps: Range[],
   now = Date.now(),
 ) => {
-  const limit = now + EXPIRY_WARN_DAYS * DAY_MS;
-  const expired = rows
-    .filter((r) => r.expired)
-    .sort((a, b) => b.posted_at - a.posted_at);
-  const soon = rows
-    .filter((r) => !r.expired && r.expires_at !== null && r.expires_at <= limit)
-    .sort((a, b) => a.expires_at! - b.expires_at!);
-  const untracked = gaps.reduce((sum, g) => sum + g.to - g.from, 0);
+  const s = summarize(rows, gaps, now);
+  const item = (head: string, r: AttachmentRow) =>
+    [
+      `- ${head}`,
+      `  - ${r.filename}（${formatSize(r.size)}）${r.forwarded ? " ※転送" : ""}`,
+      `  - #${r.channel_name} @${r.author} ${formatDate(r.posted_at)}`,
+      `  - ${messageUrl(guildId, r)}`,
+    ].join("\n");
   return [
     "# 消えそうな添付ファイル",
     "",
     `作成日時: ${formatDate(now)}`,
-    `記録済みの添付ファイル: ${rows.length} 件`,
-    untracked
-      ? `未追跡の期間: ${formatDuration(untracked)}（${gaps.length} 期間。この間の添付は一覧に入っていない）`
-      : "未追跡の期間: なし",
+    `記録済みの添付ファイル: ${s.total} 件`,
+    `未追跡の期間: ${s.untracked}`,
     "",
-    `## ${EXPIRY_WARN_DAYS} 日以内に消える（${soon.length} 件）`,
+    `## ${EXPIRY_WARN_DAYS} 日以内に消える（${s.soon.length} 件）`,
     "",
-    ...(soon.length ? soon.map((r) => toLine(guildId, r, now)) : ["なし"]),
+    ...(s.soon.length
+      ? s.soon.map((r) =>
+          item(`残り ${daysLeft(r, now)} 日（${formatDate(r.expires_at!)}）`, r),
+        )
+      : ["なし"]),
     "",
-    `## 期限切れ（${expired.length} 件）`,
+    `## 期限切れ（${s.expired.length} 件）`,
     "",
-    ...(expired.length ? expired.map((r) => toLine(guildId, r, now)) : ["なし"]),
+    ...(s.expired.length ? s.expired.map((r) => item("期限切れ", r)) : ["なし"]),
     "",
   ].join("\n");
 };
 
-/** 期限の近いものを取り直してから、一覧を書き出す */
-export const writeReport = async (
+/**
+ * 一覧の投稿の本文（2000 文字まで）。要約のあとに、期限の近い順に入るだけ載せる。
+ * ファイルは添付しない（添付も期限付きの添付ファイルなので、それ自体が一覧に載ってしまう）。
+ * リンクは <> で囲んでプレビューを出さない
+ */
+export const createExpiringFilesPost = (
+  guildId: string,
+  rows: AttachmentRow[],
+  gaps: Range[],
+  now = Date.now(),
+) => {
+  const s = summarize(rows, gaps, now);
+  const head = [
+    `**消えそうな添付ファイル**（${formatDate(now)} 更新）`,
+    `- ${EXPIRY_WARN_DAYS} 日以内に消える: ${s.soon.length} 件（うち 7 日以内 ${s.within7} 件）`,
+    `- 期限切れ: ${s.expired.length} 件`,
+    `- 記録済み: ${s.total} 件`,
+    `- 未追跡の期間: ${s.untracked}`,
+  ].join("\n");
+  if (!s.soon.length) return head;
+
+  const foot = (shown: number) =>
+    shown < s.soon.length
+      ? `\n…ほか ${s.soon.length - shown} 件（文字数の上限のため省略）`
+      : "";
+  const lines = s.soon.map(
+    (r) =>
+      `- あと ${daysLeft(r, now)} 日 ${r.filename}（${formatSize(r.size)}） #${r.channel_name} <${messageUrl(guildId, r)}>`,
+  );
+  // 2000 文字に収まるだけ、期限の近い順に載せる（省略の注記の分も空けておく）
+  let body = `${head}\n\n**期限の近い順**`;
+  let shown = 0;
+  for (const line of lines) {
+    const next = `${body}\n${line}`;
+    if ((next + foot(shown + 1)).length > MESSAGE_MAX_LENGTH) break;
+    body = next;
+    shown++;
+  }
+  return body + foot(shown);
+};
+
+/** 一覧の投稿（alexo? post で作ったボット自身の投稿）の本文を書き換える */
+const updateExpiringFilesPost = async (client: Client, content: string) => {
+  const [, , channelId, messageId] =
+    EXPIRING_FILES_POST_URL.match(FLUXER_MESSAGE_REGEX) ?? [];
+  if (!channelId || !messageId) {
+    console.error("INFO_LOCATIONS の一覧の投稿 URL が正しくないので、書き換えません");
+    return;
+  }
+  const message = await client.channels.fetchMessage(channelId, messageId);
+  if (message.author.id !== client.user?.id) {
+    console.error("一覧の投稿がボット自身の投稿ではないので、書き換えられません（alexo? post で作った投稿を指定する）");
+    return;
+  }
+  await message.edit({ content });
+};
+
+/** 同時に走らないよう、一覧の更新は 1 つずつ順番に行う */
+let reportQueue: Promise<void> = Promise.resolve();
+
+/**
+ * 期限の近いものを取り直してから、一覧を書き出す（ファイルと、設定があれば投稿）。
+ * trackingStart は今回の追跡期間の開始時刻（それより前の未追跡の期間を一覧に書く）
+ */
+export const writeReport = (
   media: MediaDB,
   client: Client,
   guildId: string,
-  gaps: Range[],
+  trackingStart: number,
 ) => {
-  const refreshed = await refreshCandidates(media, client, guildId);
-  fs.writeFileSync(
-    EXPIRING_FILES_PATH,
-    createExpiringFilesDoc(guildId, media.allRows(), gaps),
-  );
-  console.log(
-    `✅ 消えそうな添付ファイルの一覧を更新しました（取り直し ${refreshed} 件）→ ${EXPIRING_FILES_PATH}`,
-  );
+  const run = async () => {
+    const refreshed = await refreshCandidates(media, client, guildId);
+    const gaps = findGaps(media.ranges(), snowflakeToTime(guildId), trackingStart);
+    const rows = media.allRows();
+    const now = Date.now();
+    const markdown = createExpiringFilesDoc(guildId, rows, gaps, now);
+    fs.writeFileSync(EXPIRING_FILES_PATH, markdown);
+    console.log(
+      `✅ 消えそうな添付ファイルの一覧を更新しました（取り直し ${refreshed} 件）→ ${EXPIRING_FILES_PATH}`,
+    );
+    if (!EXPIRING_FILES_POST_URL) return;
+    await updateExpiringFilesPost(
+      client,
+      createExpiringFilesPost(guildId, rows, gaps, now),
+    );
+    console.log("✅ 消えそうな添付ファイルの一覧の投稿を書き換えました");
+  };
+  reportQueue = reportQueue
+    .then(run)
+    .catch((e) => console.error("消えそうな添付ファイルの一覧の更新に失敗", e));
+  return reportQueue;
 };
 
 // ---------- 起動時の流れ ----------
@@ -471,7 +569,7 @@ export const startupMediaCheck = async (
 ) => {
   // サーバーが作られた時点から、今回の追跡開始までが対象
   const gaps = findGaps(media.ranges(), snowflakeToTime(guildId), trackingStart);
-  await writeReport(media, client, guildId, gaps);
+  await writeReport(media, client, guildId, trackingStart);
   if (!gaps.length) return;
 
   const total = gaps.reduce((sum, g) => sum + g.to - g.from, 0);
@@ -483,10 +581,5 @@ export const startupMediaCheck = async (
   }
   if (!yes) return;
   await scanGaps(media, client, guildId, gaps);
-  await writeReport(
-    media,
-    client,
-    guildId,
-    findGaps(media.ranges(), snowflakeToTime(guildId), trackingStart),
-  );
+  await writeReport(media, client, guildId, trackingStart);
 };
